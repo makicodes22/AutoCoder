@@ -4,6 +4,11 @@ on:
   issues:
     types: [opened, reopened, labeled]
 
+permissions:
+  contents: read
+  issues: read
+  models: read
+
 jobs:
   generate_code:
     if: contains(github.event.issue.labels.*.name, 'autocoder-bot')
@@ -22,8 +27,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: ./scripts/script.sh "$GITHUB_TOKEN" "$REPOSITORY" "$ISSUE_NUMBER" "$OPENAI_API_KEY"
+          LLM_API_KEY: ${{ secrets.GITHUB_TOKEN }}
+        run: ./scripts/script.sh "$GITHUB_TOKEN" "$REPOSITORY" "$ISSUE_NUMBER" "$LLM_API_KEY"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4

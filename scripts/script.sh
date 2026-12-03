@@ -10,7 +10,11 @@ set -x
 GITHUB_TOKEN="$1"
 REPOSITORY="$2"
 ISSUE_NUMBER="$3"
-OPENAI_API_KEY="$4"
+LLM_API_KEY="$4"   # token for the LLM API (GitHub Models accepts the workflow's GITHUB_TOKEN)
+
+# LLM endpoint: GitHub Models (free, OpenAI-compatible API)
+LLM_API_URL="https://models.github.ai/inference/chat/completions"
+LLM_MODEL="openai/gpt-4o-mini"
 
 # Function to fetch issue details from GitHub API
 fetch_issue_details() {
@@ -18,12 +22,12 @@ fetch_issue_details() {
          "https://api.github.com/repos/$REPOSITORY/issues/$ISSUE_NUMBER"
 }
 
-# Function to send prompt to the ChatGPT model (OpenAI API)
+# Function to send prompt to the ChatGPT model (via GitHub Models, OpenAI-compatible API)
 send_prompt_to_chatgpt() {
-curl -s -X POST "https://api.openai.com/v1/chat/completions" \
-    -H "Authorization: Bearer $OPENAI_API_KEY" \
+curl -s -X POST "$LLM_API_URL" \
+    -H "Authorization: Bearer $LLM_API_KEY" \
     -H "Content-Type: application/json" \
-    -d "{\"model\": \"gpt-4o-mini\", \"messages\": $MESSAGES_JSON, \"max_tokens\": 4000, \"response_format\": {\"type\": \"json_object\"}}"
+    -d "{\"model\": \"$LLM_MODEL\", \"messages\": $MESSAGES_JSON, \"max_tokens\": 4000, \"response_format\": {\"type\": \"json_object\"}}"
 }
 
 
@@ -60,14 +64,14 @@ MESSAGES_JSON=$(jq -n --arg body "$FULL_PROMPT" '[{"role": "user", "content": $b
 RESPONSE=$(send_prompt_to_chatgpt)
 
 if [[ -z "$RESPONSE" ]]; then
-    echo "No response received from the OpenAI API."
+    echo "No response received from the LLM API."
     exit 1
 fi
 
-# Stop with a readable message if the OpenAI API returned an error
-API_ERROR=$(echo "$RESPONSE" | jq -r '.error.message // empty' 2> /dev/null || true)
+# Stop with a readable message if the LLM API returned an error
+API_ERROR=$(echo "$RESPONSE" | jq -r '.error.message // .error.code // .message // empty' 2> /dev/null || true)
 if [[ -n "$API_ERROR" ]]; then
-    echo "OpenAI API error: $API_ERROR"
+    echo "LLM API error: $API_ERROR"
     exit 1
 fi
 
