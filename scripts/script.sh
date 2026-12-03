@@ -64,9 +64,16 @@ if [[ -z "$RESPONSE" ]]; then
     exit 1
 fi
 
+# Stop with a readable message if the OpenAI API returned an error
+API_ERROR=$(echo "$RESPONSE" | jq -r '.error.message // empty' 2> /dev/null || true)
+if [[ -n "$API_ERROR" ]]; then
+    echo "OpenAI API error: $API_ERROR"
+    exit 1
+fi
+
 # Extract the JSON dictionary from the response
 # Make sure that the extracted content is valid JSON
-FILES_JSON=$(echo "$RESPONSE" | jq -e '.choices[0].message.content | fromjson' 2> /dev/null)
+FILES_JSON=$(echo "$RESPONSE" | jq -e '.choices[0].message.content | fromjson' 2> /dev/null || true)
 
 if [[ -z "$FILES_JSON" ]]; then
     echo "No valid JSON dictionary found in the response or the response was not valid JSON. Please rerun the job."
