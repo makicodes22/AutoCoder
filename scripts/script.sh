@@ -77,10 +77,28 @@ fi
 
 # Extract the JSON dictionary from the response
 # Make sure that the extracted content is valid JSON
-FILES_JSON=$(echo "$RESPONSE" | jq -e '.choices[0].message.content | fromjson' 2> /dev/null || true)
+CONTENT=$(echo "$RESPONSE" | jq -r '.choices[0].message.content // empty' 2> /dev/null || true)
+FINISH_REASON=$(echo "$RESPONSE" | jq -r '.choices[0].finish_reason // empty' 2> /dev/null || true)
+
+# Strip markdown code fences (```json ... ```) in case the model added them
+CONTENT=$(printf '%s
+' "$CONTENT" | sed -e '/^[[:space:]]*```/d')
+
+FILES_JSON=$(printf '%s' "$CONTENT" | jq -e 'if type == "object" then . else error("not an object") end' 2> /dev/null || true)
+
+# Some models wrap the files in an extra key, e.g. {"files": {...}}
+if [[ -n "$FILES_JSON" ]] && [[ $(echo "$FILES_JSON" | jq 'length') -eq 1 ]] && [[ $(echo "$FILES_JSON" | jq -r 'to_entries[0].value | type') == "object" ]]; then
+    FILES_JSON=$(echo "$FILES_JSON" | jq 'to_entries[0].value')
+fi
 
 if [[ -z "$FILES_JSON" ]]; then
     echo "No valid JSON dictionary found in the response or the response was not valid JSON. Please rerun the job."
+    echo "Finish reason: $FINISH_REASON"
+    echo "Raw model output:"
+    printf '%s
+' "$CONTENT"
+    echo "Raw API response:"
+    echo "$RESPONSE"
     exit 1
 fi
 
