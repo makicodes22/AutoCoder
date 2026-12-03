@@ -24,7 +24,10 @@ fetch_issue_details() {
 
 # Function to send prompt to the ChatGPT model (via GitHub Models, OpenAI-compatible API)
 send_prompt_to_chatgpt() {
-curl -s -X POST "$LLM_API_URL" \
+curl -s -L -X POST "$LLM_API_URL" \
+    -w "\nHTTP_STATUS:%{http_code}" \
+    -H "Accept: application/vnd.github+json" \
+    -H "X-GitHub-Api-Version: 2022-11-28" \
     -H "Authorization: Bearer $LLM_API_KEY" \
     -H "Content-Type: application/json" \
     -d "{\"model\": \"$LLM_MODEL\", \"messages\": $MESSAGES_JSON, \"max_tokens\": 4000, \"response_format\": {\"type\": \"json_object\"}}"
@@ -55,13 +58,16 @@ fi
 INSTRUCTIONS="Based on the description below, please generate a JSON object where the keys represent file paths and the values are the corresponding code snippets for a production-ready application. The response should be a valid strictly JSON object without any additional formatting, markdown, or characters outside the JSON structure."
 
 # Combine the instructions with the issue body to form the full prompt
-FULL_PROMPT="$INSTRUCTIONS\n\n$ISSUE_BODY"
+FULL_PROMPT="$INSTRUCTIONS"$'\n\n'"$ISSUE_BODY"
 
 # Prepare the messages array for the ChatGPT API, including the instructions
 MESSAGES_JSON=$(jq -n --arg body "$FULL_PROMPT" '[{"role": "user", "content": $body}]')
 
 # Send the prompt to the ChatGPT model
-RESPONSE=$(send_prompt_to_chatgpt)
+RAW_RESPONSE=$(send_prompt_to_chatgpt)
+HTTP_STATUS=$(printf '%s' "$RAW_RESPONSE" | sed -n 's/^HTTP_STATUS://p' | tail -n 1)
+RESPONSE=$(printf '%s' "$RAW_RESPONSE" | sed '/^HTTP_STATUS:/d')
+echo "LLM API HTTP status: $HTTP_STATUS"
 
 if [[ -z "$RESPONSE" ]]; then
     echo "No response received from the LLM API."
