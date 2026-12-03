@@ -81,8 +81,7 @@ CONTENT=$(echo "$RESPONSE" | jq -r '.choices[0].message.content // empty' 2> /de
 FINISH_REASON=$(echo "$RESPONSE" | jq -r '.choices[0].finish_reason // empty' 2> /dev/null || true)
 
 # Strip markdown code fences (```json ... ```) in case the model added them
-CONTENT=$(printf '%s
-' "$CONTENT" | sed -e '/^[[:space:]]*```/d')
+CONTENT=$(printf '%s\n' "$CONTENT" | sed -e '/^[[:space:]]*```/d')
 
 FILES_JSON=$(printf '%s' "$CONTENT" | jq -e 'if type == "object" then . else error("not an object") end' 2> /dev/null || true)
 
@@ -95,8 +94,7 @@ if [[ -z "$FILES_JSON" ]]; then
     echo "No valid JSON dictionary found in the response or the response was not valid JSON. Please rerun the job."
     echo "Finish reason: $FINISH_REASON"
     echo "Raw model output:"
-    printf '%s
-' "$CONTENT"
+    printf '%s\n' "$CONTENT"
     echo "Raw API response:"
     echo "$RESPONSE"
     exit 1
